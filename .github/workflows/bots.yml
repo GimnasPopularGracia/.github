@@ -1,0 +1,76 @@
+# Bots comuns a tots els repos: etiquetes automàtiques als PRs, benvinguda
+# a qui col·labora per primer cop i neteja d'issues i PRs abandonats.
+# Cada repo la crida des del seu bots.yml.
+#
+# Cap job fa checkout del codi del PR: per això és segur fer servir
+# pull_request_target (que té permís d'escriptura també amb forks).
+name: Bots
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  etiquetes:
+    name: Etiqueta el PR
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true
+
+  benvinguda:
+    name: Dona la benvinguda
+    if: >-
+      (github.event_name == 'pull_request_target' && github.event.action == 'opened') ||
+      (github.event_name == 'issues' && github.event.action == 'opened')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+        with:
+          issue_message: |
+            Benvinguda! Gràcies per obrir la teva primera issue al Gimnàs Popular. 🥊
+            Algú de l'equip la mirarà aviat. Si vols posar-t'hi tu, digues-ho aquí i te l'assignem.
+            Abans de res, fes un cop d'ull a la [guia per col·laborar](https://github.com/GimnasPopularGracia/.github/blob/main/CONTRIBUTING.md).
+          pr_message: |
+            Benvinguda! Gràcies pel teu primer pull request. 🥊
+            El CI farà unes comprovacions automàtiques i algú de manteniment el revisarà.
+            Si alguna comprovació surt en vermell, obre el detall: hi explica què cal arreglar.
+            Dubtes? Pregunta aquí mateix. La [guia per col·laborar](https://github.com/GimnasPopularGracia/.github/blob/main/CONTRIBUTING.md) ho explica tot.
+
+  inactius:
+    name: Marca issues i PRs inactius
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          days-before-stale: 60
+          days-before-close: 14
+          stale-issue-label: inactiva
+          stale-pr-label: inactiva
+          exempt-issue-labels: fixada,seguretat,bona-primera-tasca
+          exempt-pr-labels: fixada,seguretat
+          exempt-draft-pr: true
+          stale-issue-message: >-
+            Aquesta issue fa 60 dies que no es mou. Si encara és important, deixa-hi un
+            comentari i la mantenim oberta. Si no, es tancarà d'aquí a 14 dies.
+          stale-pr-message: >-
+            Aquest PR fa 60 dies que no es mou. Si hi segueixes treballant, deixa-hi un
+            comentari. Si no, es tancarà d'aquí a 14 dies (la branca no s'esborra).
+          close-issue-message: Tancada per inactivitat. Es pot tornar a obrir quan vulguis.
+          close-pr-message: Tancat per inactivitat. Es pot tornar a obrir quan vulguis.
