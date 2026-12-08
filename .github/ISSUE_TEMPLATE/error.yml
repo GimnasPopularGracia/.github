@@ -1,0 +1,24 @@
+name: Error
+description: Alguna cosa no funciona com hauria.
+labels: [error]
+body:
+  - type: textarea
+    id: que-passa
+    attributes:
+      label: Què passa
+      description: Què has fet, què esperaves i què ha passat.
+    validations:
+      required: true
+  - type: textarea
+    id: com-reproduir
+    attributes:
+      label: Com es reprodueix
+      description: Passos, ordres o captures. Sense dades personals ni tokens.
+      placeholder: |
+        1. ...
+        2. ...
+  - type: input
+    id: on
+    attributes:
+      label: On
+      description: Telegram, en local (quin sistema), al servidor...

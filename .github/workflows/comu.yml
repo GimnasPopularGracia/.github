@@ -1,0 +1,89 @@
+# Comprovacions comunes a tots els repos de l'org.
+# Cada repo la crida des del seu ci.yml:
+#   uses: GimnasPopularGracia/.github/.github/workflows/comu.yml@main
+name: Comú
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Revisa els workflows
+        run: |
+          if [ ! -d .github/workflows ]; then echo "Sense workflows"; exit 0; fi
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  shellcheck:
+    name: Scripts (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Revisa els scripts .sh
+        run: |
+          mapfile -t fitxers < <(git ls-files '*.sh')
+          if [ "${#fitxers[@]}" -eq 0 ]; then echo "Cap script .sh"; exit 0; fi
+          shellcheck --format=gcc "${fitxers[@]}" | sed -E 's/^([^:]+):([0-9]+):([0-9]+): ([a-z]+): (.*)$/::\4 file=\1,line=\2,col=\3::\5/; s/::note /::notice /'
+          shellcheck "${fitxers[@]}"
+
+  fitxers:
+    name: Fitxers (finals de línia, permisos, JSON, secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprova els fitxers
+        run: |
+          set -uo pipefail
+          errors=0
+          falla() { echo "::error file=$1::$2"; errors=1; }
+
+          # 1. Finals de línia de Windows (CRLF): trenquen els scripts a Linux i Mac
+          while IFS=$'\t' read -r info fitxer; do
+            case "$info" in i/crlf*|i/mixed*) falla "$fitxer" "Té finals de línia CRLF. Converteix-lo a LF.";; esac
+          done < <(git ls-files --eol)
+
+          # 2. Scripts amb shebang han de ser executables
+          while read -r mode _ _ fitxer; do
+            if [ "$mode" != "100755" ] && head -c2 "$fitxer" | grep -q '#!'; then
+              falla "$fitxer" "Té shebang però no és executable. Fes: git update-index --chmod=+x $fitxer"
+            fi
+          done < <(git ls-files -s -- '*.sh' '*.py')
+
+          # 3. JSON vàlid
+          while IFS= read -r fitxer; do
+            python3 -m json.tool "$fitxer" > /dev/null 2>&1 || falla "$fitxer" "JSON invàlid."
+          done < <(git ls-files '*.json')
+
+          # 4. Cap .env real al repo, i els .env.example sense valors
+          while IFS= read -r fitxer; do
+            falla "$fitxer" "Aquest fitxer no es puja mai. Esborra'l del repo i rota els secrets que hi hagi."
+          done < <(git ls-files | grep -E '(^|/)\.env$')
+          while IFS= read -r fitxer; do
+            while IFS= read -r linia; do
+              falla "$fitxer" "Variable amb valor a la plantilla: deixa-la buida (${linia%%=*}=)."
+            done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' "$fitxer")
+          done < <(git ls-files '*.env.example')
+
+          # 5. Fitxers massa grans (més de 10 MB)
+          while IFS= read -r fitxer; do
+            mida=$(stat -c %s "$fitxer")
+            if [ "$mida" -gt 10485760 ]; then falla "$fitxer" "Fa més de 10 MB. Els fitxers grans no van al repo."; fi
+          done < <(git ls-files)
+
+          if [ "$errors" -eq 0 ]; then echo "Tot correcte"; fi
+          exit "$errors"

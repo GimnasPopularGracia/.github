@@ -1,0 +1,22 @@
+name: Millora o idea
+description: Proposa una cosa nova o una millora.
+labels: [millora]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Quin problema resol
+      description: Per a qui és i per què el necessitem.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Com ho faries. Si és feina de més d'una tarda, en parlem aquí abans de començar.
+  - type: checkboxes
+    id: ajuda
+    attributes:
+      label: Hi vols treballar?
+      options:
+        - label: M'hi poso jo

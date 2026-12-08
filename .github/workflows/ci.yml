@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  comu:
+    name: Comú
+    uses: ./.github/workflows/comu.yml
+
+  ci-correcte:
+    name: CI correcte
+    if: always()
+    needs: [comu]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Totes les comprovacions han passat
+        env:
+          RESULTATS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultats: $RESULTATS"
+          for r in $RESULTATS; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then exit 1; fi
+          done
